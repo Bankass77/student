@@ -1,5 +1,6 @@
 package com.service.webfluxcourse.security;
 
+import com.service.webfluxcourse.domain.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -18,7 +19,7 @@ import java.util.*;
 @Component
 public class TokenManager {
 
-    private  static long MFA8PENDING_TIME=300_000;  // 5mn
+    private  static long MFA8PENDING_TIME=300_000;  // 5mn= 5*60*1000
     private final SecretKey secretKey;
 
     private final long accessTokenExpiration;
@@ -46,7 +47,6 @@ public class TokenManager {
                 .signWith(SignatureAlgorithm.HS256, secretKey)
                 .compact();
     }
-
 
     // validate and parse a token and return claims wrapped in Mono for Reactive processing
     public Optional<Claims> extractClaims(String token) {
@@ -154,7 +154,7 @@ public class TokenManager {
        return Jwts.builder()
                .subject(email)
                .claim("userId", userId)
-               .claim("mfa_pending", true)
+               .claim("MFA_PENDING", true)
                .issuedAt(Date.from(Instant.now()))
                .expiration(Date.from(Instant.now().plusMillis(MFA8PENDING_TIME)))
                .signWith(secretKey)

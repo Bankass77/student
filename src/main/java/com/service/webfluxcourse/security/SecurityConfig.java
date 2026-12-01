@@ -14,6 +14,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableReactiveMethodSecurity;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
@@ -57,8 +58,10 @@ public class SecurityConfig {
                         // Routes public(inscription, connexion)
                         exchanges.pathMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
                                 .pathMatchers("/actuator/**").permitAll()
+                                // Etape 2 du TOTP: uniquement avec le token temporaire
+                                .pathMatchers(HttpMethod.POST, "/api/v1/auth/totp/login").hasAnyAuthority("MFA_PENDING")
                                 //Tout le reste nécessite d'être connecter
-                                .anyExchange().authenticated())
+                                .anyExchange().hasAnyAuthority("FULL_ACCESS"))
                 .oauth2ResourceServer(oAuth2 -> oAuth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
 
                 .build();
@@ -77,11 +80,21 @@ public class SecurityConfig {
 
         // on mappe le claim "sub" vers le principal
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
-            // Configuration des rôles (authorities)
-            List<String> rolesFromClaim= jwt.getClaimAsStringList("roles");
 
-            Set<String> roles = rolesFromClaim == null ? new HashSet<>(): new HashSet<>(rolesFromClaim);
-            return roles.stream().map(SimpleGrantedAuthority::new).collect(Collectors.toSet());
+            Set<GrantedAuthority> authorities = new HashSet<>();
+            // Configuration des rôles (authorities)
+            List<String> rolesFromClaim = jwt.getClaimAsStringList("roles");
+
+            Set<String> roles = rolesFromClaim == null ? new HashSet<>() : new HashSet<>(rolesFromClaim);
+
+            String type = String.valueOf(jwt.getClaimAsStringList("type"));
+            if ("MFA_PENDING".equals(type)) {
+                authorities.add(new SimpleGrantedAuthority("MFA_PENDING"));
+            } else if ("ACCESS".equals(type)) {
+                authorities.add(new SimpleGrantedAuthority("FULL_ACCESS"));
+                roles.forEach(role -> authorities.add(new SimpleGrantedAuthority(role)));
+            }
+            return authorities;
         });
         // Adaptation synchrone -> reactive
         return jwt -> Mono.just(converter.convert(jwt));

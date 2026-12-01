@@ -22,16 +22,18 @@ public class TotpService {
 
     private final SecretGenerator secretGenerator;
     private final QrGenerator qrGenerator;
+    private final TotpSecretEncryptionService encryptionService;
 
     private final CodeVerifier verifier;
 
     public TotpService(UserRepository userRepository,
                        SecretGenerator secretGenerator,
-                       QrGenerator qrGenerator,
+                       QrGenerator qrGenerator, TotpSecretEncryptionService encryptionService,
                        CodeVerifier verifier) {
         this.userRepository = userRepository;
         this.secretGenerator = secretGenerator;
         this.qrGenerator = qrGenerator;
+        this.encryptionService = encryptionService;
         this.verifier = verifier;
     }
 
@@ -52,8 +54,8 @@ public class TotpService {
         if (secret == null || code == null) {
             return false;
         }
-
-        return verifier.isValidCode(secret, code);
+        String encryptedSecret = encryptionService.decrypt(secret);
+        return verifier.isValidCode(encryptedSecret, code);
     }
 
     public String generateQrCodeUri(String secret, String email, String issuer) {
@@ -84,12 +86,13 @@ public class TotpService {
      * tant que le premier code n'a pas été validé).
      */
     public Mono<User> saveTotpSecret(UUID userId, String secret)  {
+        String encryptedSecret = encryptionService.encrypt(secret);
 
         return userRepository.findById(userId).switchIfEmpty(Mono.error(new UserNotFoundException("Utilisateur n'existe pas")))
                 .flatMap(user -> {
 
                     User updated = new User(user.userId(), user.email(), user.password(), user.username(), user.roles(), user.active(), user.locked(),
-                            user.enabled(), user.createdAt(), user.lastLoginAt(), secret, user.totpEnabled());
+                            user.enabled(), user.createdAt(), user.lastLoginAt(), encryptedSecret, user.totpEnabled());
                     return userRepository.save(updated);
                 });
     }
