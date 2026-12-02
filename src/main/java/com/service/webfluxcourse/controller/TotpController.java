@@ -2,6 +2,7 @@ package com.service.webfluxcourse.controller;
 
 import com.service.webfluxcourse.dto.AuthResponse;
 import com.service.webfluxcourse.dto.TotpVerifyRequest;
+import com.service.webfluxcourse.exception.InvalidCredentialsException;
 import com.service.webfluxcourse.service.AuthService;
 import com.service.webfluxcourse.service.TotpService;
 import jakarta.validation.Valid;
@@ -43,14 +44,13 @@ public class TotpController {
                 secret -> {
                     String qrCodeUri = totpService.generateQrCodeUri(secret, email, "MonApp");
                     Map<String, String> response = new HashMap<>();
-                    response.put("qrCodeUri", qrCodeUri);
+                    response.put("qrCodeUrl", qrCodeUri);
                     response.put("secret", secret);
                     return ResponseEntity.ok(response);
 
                 }
         );
     }
-
 
     // Activer le TOTP après vérification du premier code
     @PostMapping("/activate")
@@ -62,9 +62,12 @@ public class TotpController {
         }
 
         String userId = jwt.getClaimAsString("userId");
-        return authService.activeTotp(userId, request.code()).then(Mono.just(ResponseEntity.ok().<Void>build()));
+        return authService.activeTotp(userId, request.code())
+                .then(Mono.just(ResponseEntity.ok().<Void>build()))
+                .onErrorResume(InvalidCredentialsException.class, e ->
+                        Mono.just(ResponseEntity.badRequest().<Void>build())
+                );
     }
-
     // Vérifier le code TOTP lors du login (étape 2)
     @PostMapping("/login")
     public Mono<ResponseEntity<AuthResponse>> loginTotp(@RequestHeader("Authorization") String authorizationHeader,

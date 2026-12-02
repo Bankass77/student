@@ -29,6 +29,7 @@ public class TotpSecretEncryptionService {
             throw new IllegalArgumentException("La clé AES doit contenir 256 bits.");
         }
         this.secretKey = new SecretKeySpec(key, "AES");
+        this.secureRandom = new SecureRandom();
     }
 
     public String encrypt(String plainText) {
@@ -49,7 +50,7 @@ public class TotpSecretEncryptionService {
             return Base64.getEncoder().encodeToString(byteBuffer.array());
         } catch (GeneralSecurityException e) {
 
-            throw new IllegalStateException("Erreur lors ddu chiffrement du secret totp", e);
+            throw new IllegalStateException("Erreur lors du chiffrement du secret totp", e);
         }
     }
 
@@ -64,7 +65,7 @@ public class TotpSecretEncryptionService {
             byte[] encrypted = new byte[byteBuffer.remaining()];
             byteBuffer.get(encrypted);
             Cipher cipher = Cipher.getInstance(ALGORITHM);
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey, new GCMParameterSpec(TAG_LENGTH, iv));
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(TAG_LENGTH, iv));
             byte[] decrypted = cipher.doFinal(encrypted);
 
             return new String(decrypted, StandardCharsets.UTF_8);

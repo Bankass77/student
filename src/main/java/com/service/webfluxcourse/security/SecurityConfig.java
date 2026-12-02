@@ -58,7 +58,11 @@ public class SecurityConfig {
                         // Routes public(inscription, connexion)
                         exchanges.pathMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login").permitAll()
                                 .pathMatchers("/actuator/**").permitAll()
-                                // Etape 2 du TOTP: uniquement avec le token temporaire
+                                // Setup MFA: utilisateur déjà connecté (JWT ACCESS)
+                                .pathMatchers(HttpMethod.POST, "/api/v1/auth/totp/setup").authenticated()
+                                //Activation MFA: utilisateur déjà connecté (JWT ACCESS)
+                                .pathMatchers("/api/v1/auth/totp/activate").authenticated()
+                                // Vérification MFA pendant le login: token tempoarire MFA_PENDING
                                 .pathMatchers(HttpMethod.POST, "/api/v1/auth/totp/login").hasAnyAuthority("MFA_PENDING")
                                 //Tout le reste nécessite d'être connecter
                                 .anyExchange().hasAnyAuthority("FULL_ACCESS"))
